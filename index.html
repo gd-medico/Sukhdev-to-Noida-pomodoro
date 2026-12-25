@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kharkhoda to Noida Pomodoro</title>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef1f0;--ink:#17211d;--sign:#00663f;--line:#f4c430;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#121a17;--ink:#eef3f0;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:16px}
+.sign{background:var(--sign);color:#fff;border-radius:12px;padding:14px 18px;box-shadow:inset 0 0 0 4px var(--sign),inset 0 0 0 6px #fff}
+h1{font-size:1.5rem;margin:0;line-height:1.2}
+figure{margin:12px 0}
+img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:12px;background:var(--sign);display:block}
+figcaption,small{font-size:.8rem}
+a{color:inherit}
+#time{font-size:5rem;font-weight:900;text-align:center;font-variant-numeric:tabular-nums;line-height:1.1}
+#phase{text-align:center;font-weight:700;margin:0}
+.road{position:relative;height:30px;background:#333b38;border-radius:6px;margin:34px 0 6px}
+.road::after{content:"";position:absolute;left:8px;right:8px;top:14px;border-top:2px dashed var(--line)}
+#car{position:absolute;top:-24px;left:0;font-size:2rem;transform:scaleX(-1);z-index:1}
+.ends{display:flex;justify-content:space-between;font-weight:700}
+.controls{display:flex;gap:8px;margin:16px 0}
+button,input{font:inherit;font-weight:700;padding:10px;border-radius:8px;border:2px solid var(--sign);background:transparent;color:inherit}
+button{flex:1;cursor:pointer}
+#go{background:var(--sign);color:#fff}
+input{width:90px}
+</style>
+</head>
+<body>
+<main>
+<div class="sign"><h1>Kharkhoda ➜ Noida</h1><div>Study while you ride</div></div>
+<figure>
+<img id="photo" alt="View of Noida">
+<figcaption id="credit"></figcaption>
+</figure>
+<p id="phase" aria-live="polite"></p>
+<div id="time"></div>
+<div class="road" aria-hidden="true"><span id="car">🚗</span></div>
+<div class="ends"><span>Kharkhoda</span><span id="left"></span><span>Noida</span></div>
+<div class="controls">
+<button id="go">Start trip</button>
+<button id="skip">Skip stage</button>
+<button id="reset">Reset</button>
+</div>
+<h2>Your 3-hour plan</h2>
+<ol>
+<li>0:30 to 1:00: <a href="https://www.google.com/maps/search/?api=1&query=Domino%27s+Pizza+Arya+Samaj+Road+Narela">Domino’s, Narela</a></li>
+<li>2:00 to 2:30: <a href="https://www.google.com/maps/search/?api=1&query=Starbucks+DLF+Mall+of+India+Noida">Starbucks, DLF Mall of India, Noida</a></li>
+</ol>
+<p><small>Read only as a passenger, and stop if you feel carsick.</small></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const photos=[
+ ["Noida, Uttar Pradesh (2017).jpg","Noida, 2017"],
+ ["Gautam Buddha NagarView from Star Court.jpg","Gautam Buddha Nagar from Star Court"],
+ ["Greater Noida at night.jpg","Greater Noida at night"]
+];
+let stages,i,left,end=null,done,audio;
+
+function build(){
+  const F="Focus",B="Break: rest your eyes";
+  stages=[[F,25],[B,5],["Focus stop: Domino’s, Narela",30],[B,5],[F,25],[B,5],[F,25],[B,5],["Focus stop: Starbucks, DLF Mall of India, Noida",30],[B,5],[F,20]]
+    .map(([name,m])=>({name,sec:m*60}));
+  i=0;left=stages[0].sec;end=null;done=false;
+  $("go").textContent="Start trip";
+  show();draw();
+}
+function show(){
+  const [file,label]=photos[i%photos.length];
+  $("photo").src="https://commons.wikimedia.org/wiki/Special:FilePath/"+encodeURIComponent(file)+"?width=960";
+  $("photo").alt=label;
+  $("credit").innerHTML=label+'. <a href="https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(file)+'">Author and licence on Wikimedia Commons</a>';
+}
+function draw(){
+  const s=Math.ceil(left);
+  $("time").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+  $("phase").textContent=done?"You’ve reached the end of your timer":stages[i].name;
+  const total=stages.reduce((a,x)=>a+x.sec,0);
+  const gone=stages.slice(0,i).reduce((a,x)=>a+x.sec,0)+stages[i].sec-left;
+  $("car").style.left="calc("+(gone/total*100)+"% - "+(gone/total*2.4)+"rem)";
+  $("left").textContent=Math.ceil((total-gone)/60)+" min left";
+}
+function beep(){
+  if(!audio)return;
+  const o=audio.createOscillator();
+  o.connect(audio.destination);o.frequency.value=660;
+  o.start();o.stop(audio.currentTime+.5);
+}
+function next(){
+  if(done)return;
+  beep();
+  if(i<stages.length-1){
+    i++;left=stages[i].sec;
+    if(end)end=Date.now()+left*1000;
+    show();
+  }else{left=0;end=null;done=true;$("go").textContent="Start again"}
+  draw();
+}
+$("go").onclick=()=>{
+  if(done)build();
+  audio=audio||new (window.AudioContext||window.webkitAudioContext)();
+  audio.resume();
+  if(end){left=Math.max(0,(end-Date.now())/1000);end=null;$("go").textContent="Resume"}
+  else{end=Date.now()+left*1000;$("go").textContent="Pause"}
+  draw();
+};
+$("skip").onclick=next;
+$("reset").onclick=build;
+setInterval(()=>{
+  if(!end)return;
+  left=Math.max(0,(end-Date.now())/1000);
+  if(left===0)next();else draw();
+},250);
+build();
+</script>
+</body>
+</html>
